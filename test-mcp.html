@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste GetProductsTool</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .success { color: green; }
+        .error { color: red; }
+        h1 { color: #333; }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .status.ok { background: #d4edda; color: #155724; }
+        .status.fail { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Teste GetProductsTool MCP</h1>
+        
+        <div id="serverStatus"></div>
+        
+        <button onclick="testGetProducts()">🔍 Buscar Produtos</button>
+        <button onclick="testHealth()">❤️ Health Check</button>
+        
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const MCP_URL = 'http://localhost:7777';
+        
+        async function testHealth() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = 'Testando health check...';
+            
+            try {
+                const response = await fetch(`${MCP_URL}/health`);
+                const data = await response.json();
+                resultDiv.innerHTML = `<div class="success">✅ Servidor MCP está online!</div>` +
+                    `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Erro: ${error.message}</div>`;
+            }
+        }
+        
+        async function testGetProducts() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = 'Buscando produtos...';
+            
+            try {
+                // Usa o endpoint REST direto
+                const response = await fetch(`${MCP_URL}/api/products`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const toolResult = await response.json();
+                
+                if (toolResult.success) {
+                    const products = toolResult.data.products;
+                    const pagination = toolResult.data.pagination;
+                    
+                    let html = `<div class="success">✅ ${products.length} produtos encontrados!</div>`;
+                    html += `<h3>Paginação:</h3>`;
+                    html += `<pre>${JSON.stringify(pagination, null, 2)}</pre>`;
+                    html += `<h3>Produtos:</h3>`;
+                    
+                    products.forEach(product => {
+                        html += `<div style="border: 1px solid #ddd; padding: 10px; margin: 10px 0; border-radius: 5px;">`;
+                        html += `<strong>${product.name}</strong> (ID: ${product.id})<br>`;
+                        html += `Preço: R$ ${product.price}<br>`;
+                        html += `Criado: ${new Date(product.created_at).toLocaleDateString('pt-BR')}<br>`;
+                        if (product.images && product.images.length > 0) {
+                            html += `Imagens: ${product.images.length}<br>`;
+                        }
+                        html += `</div>`;
+                    });
+                    
+                    resultDiv.innerHTML = html;
+                } else {
+                    resultDiv.innerHTML = `<div class="error">❌ Erro: ${toolResult.error}</div>` +
+                        `<pre>${JSON.stringify(toolResult, null, 2)}</pre>`;
+                }
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Erro: ${error.message}</div>`;
+                console.error('Erro completo:', error);
+            }
+        }
+        
+        // Testa o servidor ao carregar a página
+        window.onload = async () => {
+            const statusDiv = document.getElementById('serverStatus');
+            try {
+                const response = await fetch(`${MCP_URL}/health`);
+                if (response.ok) {
+                    statusDiv.innerHTML = '<div class="status ok">✅ Servidor MCP está online e pronto!</div>';
+                } else {
+                    statusDiv.innerHTML = '<div class="status fail">⚠️ Servidor MCP respondeu com erro</div>';
+                }
+            } catch (error) {
+                statusDiv.innerHTML = '<div class="status fail">❌ Servidor MCP offline. Inicie com: node _mcp.js</div>';
+            }
+        };
+    </script>
+</body>
+</html>
